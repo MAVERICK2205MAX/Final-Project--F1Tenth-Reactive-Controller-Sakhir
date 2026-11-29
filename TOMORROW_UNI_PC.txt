@@ -1,0 +1,27 @@
+# F1TENTH Sakhir Final Project — University Ubuntu PC Quick Setup
+# Student: ISLAM KAZI MD MAJHARUL (ID: 20251588)
+
+# 1. Clone the repository into ~/f1tenth_final
+cd ~
+git clone https://github.com/MAVERICK2205MAX/Final-Project--F1Tenth-Reactive-Controller-Sakhir.git f1tenth_final
+cd ~/f1tenth_final
+
+# 2. (Only if ROS 2 Humble / f1tenth_gym is not yet installed on the Uni PC)
+# sudo bash install_system_deps.sh
+# git clone https://github.com/f1tenth/f1tenth_gym.git && pip3 install -e f1tenth_gym/gym
+
+# 3. Build the ROS 2 workspace
+source /opt/ros/humble/setup.bash
+colcon build --base-paths src --symlink-install --packages-select f1tenth_sakhir_ftg
+source install/setup.bash
+
+# 4. Launch Challenge 1 (5 Static Obstacles on Sakhir — 10 Laps)
+./run_challenge1_static.sh
+
+# 5. Launch Challenge 2 (4 Robots Dynamic Overtaking on Sakhir — 10 Laps)
+./run_challenge2_dynamic.sh
+
+# 6. (Optional) Record / Verify ROS 2 bags
+# ./record_bag_static.sh
+# ./record_bag_dynamic.sh
+# ./verify_bag.sh rosbags/f1tenth_run_01

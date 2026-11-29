@@ -1,0 +1,44 @@
+multi_agent_gym_bridge:
+  ros__parameters:
+    num_agent: 1
+    scan_fov: 4.7
+    scan_beams: 1080
+    scan_distance_to_base_link: 0.0
+    map_img_ext: '.png'
+    agent_namespaces: ['ego_racecar']
+    initial_poses: [-0.026, 0.0, 1.5263]
+
+ftg_controller_ego:
+  ros__parameters:
+    scan_topic: '/scan'
+    drive_topic: '/drive'
+    fov_crop_deg: 95.0
+    target_fov_deg: 76.0
+    max_lidar_range: 12.0
+    smooth_window: 3
+    disparity_threshold: 0.28
+    disparity_extend_radius: 0.35
+    bubble_radius: 0.38
+    fwd_bubble_radius: 0.48
+    fwd_bubble_cone_deg: 11.5
+    fwd_bubble_trigger_dist: 5.0
+    min_gap_range: 1.15
+    fallback_gap_range: 0.45
+    plateau_ratio: 0.90
+    gap_center_blend: 0.22
+    steer_gain: 1.25
+    max_steer: 0.4189
+    steer_lpf_alpha: 0.72
+    side_guard_dist: 0.45
+    side_guard_gain: 0.85
+    v_max: 8.6
+    v_min: 2.6
+    corner_slow_gain: 4.4
+    brake_accel_eff: 4.8
+    stop_margin: 0.98
+    forward_cone_deg: 6.5
+    wide_cone_deg: 11.5
+    pass_speed_slope: 0.90
+    pass_speed_base: 3.8
+    lane_bias: 0.0
+    follow_slow_dist: 0.0

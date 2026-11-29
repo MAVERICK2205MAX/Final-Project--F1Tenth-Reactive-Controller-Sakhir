@@ -1,0 +1,25 @@
+# ROS 2 build & log artifacts
+build/
+install/
+log/
+
+# ROS 2 bag recordings (large binary files)
+rosbags/
+*.db3
+*.mcap
+
+# Upstream clones & extracted temp zips/archives (installed separately per README)
+F1Tenth-Repository/
+f1tenth_gym/
+maps_extracted/
+*.zip
+*.tar.gz
+
+# Python caches & IDE
+__pycache__/
+*.pyc
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.vscode/
+.idea/
