@@ -56,7 +56,7 @@ def generate_launch_description():
         DeclareLaunchArgument('enable_gui_hud', default_value='true'),
         DeclareLaunchArgument('target_laps', default_value='10'),
         DeclareLaunchArgument('sim_steps_per_tick', default_value='1'),
-        DeclareLaunchArgument('sim_speed_multiplier', default_value='1.0'),
+        DeclareLaunchArgument('sim_speed_multiplier', default_value='1.5'),
         DeclareLaunchArgument('record_bag', default_value='false'),
         DeclareLaunchArgument('bag_name', default_value='f1tenth_full_competition'),
 
