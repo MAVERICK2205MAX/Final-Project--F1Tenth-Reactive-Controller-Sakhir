@@ -34,10 +34,9 @@ ftg_controller_ego:
     max_lidar_range: 12.0
     smooth_window: 3
     disparity_threshold: 0.28
-    disparity_extend_radius: 0.38
-    bubble_radius: 0.40
+    disparity_extend_radius: 0.40
+    bubble_radius: 0.42
     fwd_bubble_radius: 0.54
-    fwd_bubble_cone_deg: 11.5
     fwd_bubble_trigger_dist: 5.5
     min_gap_range: 1.15
     fallback_gap_range: 0.45
@@ -51,9 +50,9 @@ ftg_controller_ego:
     steer_lpf_speed_slope: 0.0
     side_guard_dist: 0.46
     side_guard_gain: 0.85
-    max_speed: 10.2
-    mid_speed: 6.4
-    min_speed: 3.1
+    max_speed: 9.2
+    mid_speed: 5.8
+    min_speed: 3.0
     obstacle_min_speed: 2.5
     straight_angle_thresh: 8.5
     medium_angle_thresh: 15.5
@@ -64,8 +63,8 @@ ftg_controller_ego:
     accel_rate: 24.0
     decel_rate: 160.0
     control_dt: 0.02
-    brake_accel_eff: 5.2
-    stop_margin: 1.06
+    brake_accel_eff: 4.6
+    stop_margin: 1.22
     forward_cone_deg: 6.5
     wide_cone_deg: 11.5
     pass_speed_slope: 0.90

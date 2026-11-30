@@ -119,8 +119,8 @@ def generate_launch_description():
             name='ftg_controller_ego',
             output='screen',
             parameters=[
-                config_yaml,
                 ftg_params_yaml,
+                config_yaml,
                 {
                     'target_laps': target_laps,
                     'wait_for_all_agents': True,
