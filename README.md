@@ -1,8 +1,8 @@
 # F1TENTH Reactive Controller Competition — Sakhir Track (ROS 2 Humble)
 
-> **MANDATORY VIDEO EVIDENCE LINK (UPDATE BEFORE SUBMISSION):**  
-> **[CLICK HERE — INSERT YOUR RECORDED SUBMISSION VIDEO URL (YouTube / Google Drive)]**  
-> *Required contents in video: vehicle driving on Sakhir track, lap counter (`Lap X / 10`) clearly visible, and lap-by-lap timer records displayed on screen.*
+> **FINAL COMPETITION VIDEO SUBMISSION:**  
+> **[Watch on YouTube — F1TENTH Sakhir 4-Robot Overtaking & 10-Lap Demo](https://youtu.be/lHycmqwFtIg)**  
+> *Includes: Sakhir track, 5 static obstacles, 4-robot 5.00m overtaking formation, lap counter (`1/10 -> 10/10`), lap-by-lap timer, `0` collisions, and ROS 2 bag recording/info/replay.*
 
 ---
 
