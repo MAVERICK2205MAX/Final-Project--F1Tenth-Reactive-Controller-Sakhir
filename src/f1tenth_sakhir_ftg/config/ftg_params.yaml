@@ -5,9 +5,9 @@
 ftg_controller_ego:
   ros__parameters:
     # Adaptive Speed (Straight = Fast, Corner / Obstacle = Slow)
-    max_speed: 10.2             # m/s on clear straights (|steer| <= straight_angle_thresh)
-    mid_speed: 6.4              # m/s at medium turns (medium_angle_thresh)
-    min_speed: 3.1              # m/s in sharp corners (|steer| > medium_angle_thresh)
+    max_speed: 9.2              # m/s on clear straights (|steer| <= straight_angle_thresh)
+    mid_speed: 5.8              # m/s at medium turns (medium_angle_thresh)
+    min_speed: 3.0              # m/s in sharp corners (|steer| > medium_angle_thresh)
     obstacle_min_speed: 2.5     # m/s floor when obstacle/robot <= slow_dist ahead
 
     straight_angle_thresh: 8.5  # deg: straightaway jitter tolerance
@@ -18,8 +18,8 @@ ftg_controller_ego:
     obs_corridor_half_width: 0.90  # m: filters straight side walls outside track corridor
 
     # Generous padding & safety bubbles for 0-collision overtaking + obstacles
-    disparity_extend_radius: 0.38
-    bubble_radius: 0.40
+    disparity_extend_radius: 0.40
+    bubble_radius: 0.42
     fwd_bubble_radius: 0.54
     fwd_bubble_trigger_dist: 5.5
     side_guard_dist: 0.46
@@ -36,8 +36,8 @@ ftg_controller_ego:
     decel_rate: 160.0           # instant braking response before hairpins
     control_dt: 0.02            # s: nominal control loop period (50 Hz)
 
-    brake_accel_eff: 4.9
-    stop_margin: 1.16
+    brake_accel_eff: 4.6
+    stop_margin: 1.22
 
     # Automatic Stop & Shutoff after Target Laps
     target_laps: 10
