@@ -17,13 +17,13 @@ Visualization Manager:
       Cell Size: 2
       Class: rviz_default_plugins/Grid
       Color: 90; 95; 105
-      Enabled: true
+      Enabled: false
       Name: Grid
       Plane: XY
       Plane Cell Count: 60
       Reference Frame: map
-      Value: true
-    - Alpha: 0.75
+      Value: false
+    - Alpha: 0.85
       Class: rviz_default_plugins/Map
       Color Scheme: map
       Draw Behind: true
@@ -46,30 +46,25 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /sakhir_track_markers
       Value: true
-    - Class: rviz_default_plugins/MarkerArray
+    - Class: rviz_default_plugins/Marker
       Enabled: true
-      Name: HUDMarkers
-      Topic:
-        Depth: 10
-        Durability Policy: Volatile
-        History Policy: Keep Last
-        Reliability Policy: Reliable
-        Value: /hud_markers
-      Value: true
-    - Alpha: 1
-      Buffer Length: 1
-      Class: rviz_default_plugins/Path
-      Color: 0; 220; 255
-      Enabled: true
-      Line Style: Lines
-      Line Width: 0.14
-      Name: EgoPath
+      Name: EgoSpeedometer
       Topic:
         Depth: 5
         Durability Policy: Volatile
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /ego_path
+        Value: /ego_speed_marker
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: CarLabels
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /car_labels
       Value: true
     - Alpha: 1
       Autocompute Intensity Bounds: true
@@ -111,7 +106,7 @@ Visualization Manager:
         Durability Policy: Volatile
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /opp_1_robot_description
+        Value: /opp1_robot_description
       Enabled: true
       Name: Opp1Car
       Value: true
@@ -124,7 +119,7 @@ Visualization Manager:
         Durability Policy: Volatile
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /opp_2_robot_description
+        Value: /opp2_robot_description
       Enabled: true
       Name: Opp2Car
       Value: true
@@ -137,14 +132,14 @@ Visualization Manager:
         Durability Policy: Volatile
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /opp_3_robot_description
+        Value: /opp3_robot_description
       Enabled: true
       Name: Opp3Car
       Value: true
       Visual Enabled: true
   Enabled: true
   Global Options:
-    Background Color: 24; 28; 36
+    Background Color: 48; 48; 48
     Fixed Frame: map
     Frame Rate: 30
   Name: root
@@ -157,17 +152,14 @@ Visualization Manager:
         Value: /initialpose
   Views:
     Current:
-      Class: rviz_default_plugins/Orbit
-      Distance: 138.0
-      Focal Point:
-        X: 25.0
-        Y: 12.0
-        Z: 0.0
+      Angle: -1.5263
+      Class: rviz_default_plugins/TopDownOrtho
       Name: Current View
-      Pitch: 1.48
+      Scale: 9.5
       Target Frame: map
-      Value: Orbit (rviz)
-      Yaw: 1.57
+      Value: TopDownOrtho (rviz)
+      X: 29.0
+      Y: 12.0
 Window Geometry:
   Displays:
     collapsed: true
@@ -175,5 +167,5 @@ Window Geometry:
   Hide Left Dock: true
   Hide Right Dock: true
   Width: 1480
-  X: 460
-  Y: 20
+  X: 120
+  Y: 40

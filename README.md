@@ -171,29 +171,57 @@ This spawns `opp_3` (`+15 m`), `opp_2` (`+10 m`), `opp_1` (`+5 m`), and `ego_rac
 
 ---
 
-## 6. ROS 2 Bag Recording, Verification & Playback
+## 6. Recording, Inspecting, and Replaying ROS 2 Bags
 
-While Challenge 1 or Challenge 2 is running, open a second terminal in `~/f1tenth_final`:
+All ROS 2 bag recordings are saved inside `/home/admin1/f1tenth_final/rosbags/` (git-ignored via `.gitignore`).
+
+### Option A — Helper Scripts (`src/f1tenth_sakhir_ftg/scripts/`)
+While Challenge 1 or Challenge 2 is running, open a second terminal:
 
 ```bash
-# Record Challenge 1 (saves to rosbags/f1tenth_run_01)
-./record_bag_static.sh
+# Record Challenge 1 (all topics -> rosbags/f1tenth_run_01)
+./src/f1tenth_sakhir_ftg/scripts/record_bag.sh f1tenth_run_01
 
-# OR Record Challenge 2 (saves to rosbags/f1tenth_run_02)
-./record_bag_dynamic.sh
+# OR Record Challenge 2 (all topics -> rosbags/f1tenth_run_02)
+./src/f1tenth_sakhir_ftg/scripts/record_bag.sh f1tenth_run_02
 ```
-Press **`Ctrl + C`** in the recording terminal once finished to finalize and save the bag folder.
+Press **`Ctrl + C`** in the recording terminal once finished to stop and save the recording.
 
-### Inspect & Replay Recorded Bags
+### Option B — Direct `ros2 bag` Commands
 ```bash
-# Inspect duration, message counts, and topics
-./verify_bag.sh rosbags/f1tenth_run_01
+cd /home/admin1/f1tenth_final/rosbags
 
-# Replay at normal speed
-ros2 bag play rosbags/f1tenth_run_01
+# Record all active ROS 2 topics
+ros2 bag record -a -o f1tenth_run_01
+# Press Ctrl + C to stop and save recording
 
-# Replay at half speed
-ros2 bag play rosbags/f1tenth_run_01 --rate 0.5
+# Inspect recorded bag (duration, message counts, topics, storage format)
+ros2 bag info f1tenth_run_01
+
+# Replay at normal speed (1.0x)
+ros2 bag play f1tenth_run_01
+
+# Replay at half speed (0.5x)
+ros2 bag play f1tenth_run_01 --rate 0.5
+```
+
+### Option C — Auto-Record from Launch File
+```bash
+# Challenge 1 with auto-recording
+ros2 launch f1tenth_sakhir_ftg challenge1_static_launch.py record_bag:=true bag_name:=f1tenth_run_01
+
+# Challenge 2 with auto-recording
+ros2 launch f1tenth_sakhir_ftg challenge2_dynamic_launch.py record_bag:=true bag_name:=f1tenth_run_02
+```
+
+### Verify & Replay Scripts
+```bash
+# Verify key topics (/scan, /odom, /drive, /tf) have > 0 messages
+./src/f1tenth_sakhir_ftg/scripts/verify_bag.sh f1tenth_run_01
+
+# Replay at normal speed or half speed (--half)
+./src/f1tenth_sakhir_ftg/scripts/play_bag.sh f1tenth_run_01
+./src/f1tenth_sakhir_ftg/scripts/play_bag.sh f1tenth_run_01 --half
 ```
 
 ---

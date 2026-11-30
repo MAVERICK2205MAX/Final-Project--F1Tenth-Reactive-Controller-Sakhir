@@ -1,9 +1,10 @@
 import csv
+import json
 import os
 import rclpy
 from rclpy.parameter import Parameter
 from nav_msgs.msg import Odometry
-from std_msgs.msg import Float64, Int32MultiArray
+from std_msgs.msg import Float64, Int32MultiArray, String
 
 from f1tenth_sakhir_ftg.lap_timer_hud_node import LapTimerHUDNode
 
@@ -114,6 +115,42 @@ def test_multicar_hud_tracks_all_4_cars_and_pairwise_overtakes():
         assert snap['cars'][1]['overtakes'] >= 1
         assert any('EGO overtook OPP 1' in e for e in snap['overtake_events'])
         assert any('OPP 1 overtook OPP 2' in e for e in snap['overtake_events'])
+        node.destroy_node()
+    finally:
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+def test_phase_transition_resets_hud_state():
+    rclpy.init()
+    try:
+        node = LapTimerHUDNode()
+        node.enable_gui_hud = False
+        assert node.get_snapshot()['num_agents'] == 1
+
+        trans_msg = String()
+        trans_msg.data = json.dumps({
+            'phase': 'transition',
+            'banner': 'PHASE 1 COMPLETE -> STARTING PHASE 2: 4-ROBOT OVERTAKING',
+        })
+        node._phase_cb(trans_msg)
+        assert 'STARTING PHASE 2' in node.get_snapshot()['banner']
+
+        p2_msg = String()
+        p2_msg.data = json.dumps({
+            'phase': 2,
+            'title': 'Phase 2: Dynamic Obstacles (4 Robots)',
+            'agent_namespaces': ['ego_racecar', 'opp1', 'opp2', 'opp3'],
+            'target_laps': 10,
+            'banner': '',
+        })
+        node._phase_cb(p2_msg)
+        snap = node.get_snapshot()
+        assert snap['phase'] == 2
+        assert snap['num_agents'] == 4
+        assert snap['banner'] == ''
+        assert len(snap['cars']) == 4
+        assert snap['completed_count'] == 0
         node.destroy_node()
     finally:
         if rclpy.ok():

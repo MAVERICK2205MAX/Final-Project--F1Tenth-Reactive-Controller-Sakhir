@@ -31,14 +31,31 @@ class FTGConfig:
     steer_gain: float = 1.25
     max_steer: float = 0.4189
     steer_lpf_alpha: float = 0.72
+    max_steer_rate: float = 0.0
+    steer_speed_ref: float = 6.2
+    steer_speed_pow: float = 1.0
+    steer_lpf_speed_slope: float = 0.0
 
     # Reactive side-wall guard
     side_guard_dist: float = 0.45
     side_guard_gain: float = 0.85
 
-    # Speed scheduling
+    # Speed scheduling (adaptive steering + obstacle clearance + asymmetric ramp)
     v_max: float = 8.6
     v_min: float = 2.6
+    max_speed: float = 8.6
+    mid_speed: float = 5.4
+    min_speed: float = 2.6
+    obstacle_min_speed: float = 2.4
+    straight_angle_thresh: float = 5.0
+    medium_angle_thresh: float = 15.0
+    clear_dist: float = 5.0
+    slow_dist: float = 1.5
+    obs_cone_deg: float = 20.0
+    obs_corridor_half_width: float = 0.88
+    accel_rate: float = 18.0
+    decel_rate: float = 100.0
+    control_dt: float = 0.02
     corner_slow_gain: float = 4.4
     brake_accel_eff: float = 4.8
     stop_margin: float = 0.98
@@ -46,10 +63,23 @@ class FTGConfig:
     wide_cone_deg: float = 11.5
     pass_speed_slope: float = 0.90
     pass_speed_base: float = 3.8
+    corridor_brake_enable: bool = False
+    corridor_brake_hw: float = 0.88
+    corridor_brake_turn_deg: float = 9.0
 
     # Optional cooperative following / lane bias (used for steady lead cars)
     lane_bias: float = 0.0
     follow_slow_dist: float = 0.0
+
+    def __post_init__(self) -> None:
+        if abs(self.v_max - 8.6) > 1e-6 and abs(self.max_speed - 8.6) < 1e-6:
+            self.max_speed = self.v_max
+        if abs(self.v_min - 2.6) > 1e-6 and abs(self.min_speed - 2.6) < 1e-6:
+            self.min_speed = self.v_min
+        if abs(self.max_speed - 8.6) > 1e-6 and abs(self.v_max - 8.6) < 1e-6:
+            self.v_max = self.max_speed
+        if abs(self.min_speed - 2.6) > 1e-6 and abs(self.v_min - 2.6) < 1e-6:
+            self.v_min = self.min_speed
 
 
 class FollowTheGapCore:
@@ -78,9 +108,13 @@ class FollowTheGapCore:
         # 1. Crop to forward FOV & sanitize
         mask = np.abs(angles_full) <= cfg.fov_crop_rad
         angles = angles_full[mask]
-        ranges = np.asarray(raw_ranges[mask], dtype=np.float64)
+        raw_crop = np.asarray(raw_ranges[mask], dtype=np.float64)
+        if cfg.corridor_brake_enable:
+            raw_unclipped = np.clip(
+                np.nan_to_num(raw_crop, nan=0.0, posinf=30.0, neginf=0.0), 0.0, 30.0
+            )
         ranges = np.nan_to_num(
-            ranges, nan=0.0, posinf=cfg.max_lidar_range, neginf=0.0
+            raw_crop, nan=0.0, posinf=cfg.max_lidar_range, neginf=0.0
         )
         ranges = np.clip(ranges, 0.0, cfg.max_lidar_range)
 
@@ -102,7 +136,8 @@ class FollowTheGapCore:
         left_dist = float(np.min(proc[left_side_mask])) if np.any(left_side_mask) else cfg.max_lidar_range
         right_dist = float(np.min(proc[right_side_mask])) if np.any(right_side_mask) else cfg.max_lidar_range
 
-        # 2. Disparity Extender (pads corners, static obstacles, and lead vehicles)
+        # 2. Disparity Extender (pads corners, static obstacles, and lead vehicles; scales with speed)
+        eff_disp_radius = cfg.disparity_extend_radius + 0.015 * max(0.0, self._prev_speed - 6.5)
         extended = proc.copy()
         diffs = np.abs(np.diff(proc))
         disp_indices = np.where(diffs > cfg.disparity_threshold)[0]
@@ -112,7 +147,7 @@ class FollowTheGapCore:
             d_near = min(d_left, d_right)
             if d_near <= 0.05:
                 continue
-            half_ang = math.asin(min(1.0, cfg.disparity_extend_radius / d_near))
+            half_ang = math.asin(min(1.0, eff_disp_radius / d_near))
             n_ext = max(1, int(math.ceil(half_ang / angle_increment)))
             if d_left < d_right:
                 end_ext = min(len(extended), idx + 1 + n_ext)
@@ -174,59 +209,120 @@ class FollowTheGapCore:
         target_angle = float(angles[target_idx])
         target_dist = float(extended[target_idx])
 
-        # 5. Steering control + reactive side-wall guard + smoothing
-        raw_steer = cfg.steer_gain * target_angle
+        # 5. Steering control (speed-adaptive gain prevents high-speed weave) + side-wall guard + LPF
+        eff_steer_gain = cfg.steer_gain * min(
+            1.0, (cfg.steer_speed_ref / max(cfg.steer_speed_ref, self._prev_speed)) ** cfg.steer_speed_pow
+        )
+        raw_steer = eff_steer_gain * target_angle
         if left_dist < cfg.side_guard_dist:
             raw_steer -= cfg.side_guard_gain * (cfg.side_guard_dist - left_dist)
         if right_dist < cfg.side_guard_dist:
             raw_steer += cfg.side_guard_gain * (cfg.side_guard_dist - right_dist)
         raw_steer = float(np.clip(raw_steer, -cfg.max_steer, cfg.max_steer))
 
-        steer = cfg.steer_lpf_alpha * raw_steer + (1.0 - cfg.steer_lpf_alpha) * self._prev_steer
+        eff_lpf = max(
+            0.45,
+            cfg.steer_lpf_alpha - cfg.steer_lpf_speed_slope * max(0.0, self._prev_speed - 6.0),
+        )
+        steer = eff_lpf * raw_steer + (1.0 - eff_lpf) * self._prev_steer
+        if cfg.max_steer_rate > 0.0:
+            max_ds = cfg.max_steer_rate * cfg.control_dt
+            steer = float(np.clip(steer, self._prev_steer - max_ds, self._prev_steer + max_ds))
         steer = float(np.clip(steer, -cfg.max_steer, cfg.max_steer))
         self._prev_steer = steer
 
-        # 6. Dynamic velocity scheduling
-        steer_mag = abs(steer)
-        v_corner = cfg.v_max / (1.0 + cfg.corner_slow_gain * (steer_mag ** 1.25))
-
-        # Safety braking: only allow faster passing speed when the chosen side lane truly opens up (>= 6m)
-        if wide_dist < 2.05 or target_dist < 6.0:
-            clear_dist = min(front_dist, wide_dist, target_dist)
+        # 6. Adaptive velocity scheduling (steering angle + forward obstacle clearance)
+        ang_deg = math.degrees(abs(steer))
+        if ang_deg <= cfg.straight_angle_thresh:
+            v_steer = cfg.max_speed
+        elif ang_deg <= cfg.medium_angle_thresh:
+            t = (ang_deg - cfg.straight_angle_thresh) / max(
+                1e-6, cfg.medium_angle_thresh - cfg.straight_angle_thresh
+            )
+            v_steer = cfg.max_speed + t * (cfg.mid_speed - cfg.max_speed)
         else:
-            clear_dist = min(target_dist, max(front_dist, 0.78 * target_dist))
+            max_deg = math.degrees(cfg.max_steer)
+            t = min(
+                1.0,
+                (ang_deg - cfg.medium_angle_thresh)
+                / max(1e-6, max_deg - cfg.medium_angle_thresh),
+            )
+            v_steer = cfg.mid_speed + t * (cfg.min_speed - cfg.mid_speed)
+
+        obs_cone_mask = (np.abs(angles) <= math.radians(cfg.obs_cone_deg)) & (ranges > 0.01)
+        corridor_mask = obs_cone_mask & (
+            (np.abs(ranges * np.sin(angles)) <= cfg.obs_corridor_half_width)
+            | (np.abs(angles) <= math.radians(10.0))
+        )
+        min_front_dist = (
+            float(np.min(ranges[corridor_mask]))
+            if np.any(corridor_mask)
+            else cfg.max_lidar_range
+        )
+        if min_front_dist >= cfg.clear_dist:
+            v_obs = cfg.max_speed
+        elif min_front_dist <= cfg.slow_dist:
+            v_obs = cfg.obstacle_min_speed
+        else:
+            t_obs = (min_front_dist - cfg.slow_dist) / max(
+                1e-6, cfg.clear_dist - cfg.slow_dist
+            )
+            v_obs = cfg.obstacle_min_speed + t_obs * (
+                cfg.max_speed - cfg.obstacle_min_speed
+            )
+
+        # Safety braking floor ahead of tight walls/hairpins
+        if cfg.corridor_brake_enable:
+            rel = angles - 0.45 * steer
+            corr_m = (
+                (np.abs(rel) <= math.radians(16.0))
+                & (np.abs(raw_unclipped * np.sin(rel)) <= cfg.corridor_brake_hw)
+                & (raw_unclipped > 0.05)
+            )
+            corr_d = float(np.min(raw_unclipped[corr_m])) if np.any(corr_m) else 30.0
+            tight_m = (np.abs(angles) <= math.radians(5.5)) & (raw_unclipped > 0.05)
+            tight_d = float(np.min(raw_unclipped[tight_m])) if np.any(tight_m) else 30.0
+            clear_dist = min(corr_d, tight_d)
+            if ang_deg > cfg.corridor_brake_turn_deg:
+                clear_dist = min(clear_dist, front_dist, target_dist)
+        else:
+            clear_dist = min(front_dist, wide_dist, target_dist)
         v_brake = math.sqrt(
             max(0.0, 2.0 * cfg.brake_accel_eff * max(0.0, clear_dist - cfg.stop_margin))
         )
-        target_speed = max(cfg.v_min, min(cfg.v_max, v_corner, v_brake))
+        target_speed = min(v_steer, v_obs, max(cfg.min_speed, v_brake))
 
-        # Moderate passing speed when an obstacle/car is within 3.4m DEAD AHEAD,
-        # BUT only if the chosen target gap is NOT significantly offset to the side.
-        # If the car is steering past the obstacle (|target_angle| > 8°), the ego has
-        # found a clear overtaking lane — allow it to maintain racing speed through it.
-        overtaking_lateral_gap = abs(target_angle) > math.radians(8.0) and target_dist > 4.5
+        overtaking_lateral_gap = (
+            abs(target_angle) > math.radians(8.0)
+            and target_dist > 4.5
+            and wide_dist >= 2.15
+        )
         if fwd_obs_dist < 3.4 and not overtaking_lateral_gap:
-            v_pass = max(cfg.v_min, cfg.pass_speed_base + cfg.pass_speed_slope * fwd_obs_dist)
+            v_pass = max(cfg.min_speed, cfg.pass_speed_base + cfg.pass_speed_slope * fwd_obs_dist)
             target_speed = min(target_speed, v_pass)
 
-        # Only brake hard if immediate dead-ahead bumper is tight AND no open side gap exists
         if front_dist < 1.35 and target_dist < 2.6:
             target_speed = min(target_speed, max(1.6, 1.1 * front_dist))
 
-        if cfg.follow_slow_dist > 0.0 and front_dist < cfg.follow_slow_dist:
-            ratio = max(0.15, (front_dist - 0.85) / max(0.5, cfg.follow_slow_dist - 0.85))
-            target_speed = min(target_speed, max(0.7, cfg.v_max * ratio))
+        follow_d = min(front_dist, fwd_obs_dist) if wide_dist < 2.2 else front_dist
+        if cfg.follow_slow_dist > 0.0 and follow_d < cfg.follow_slow_dist:
+            ratio = max(0.15, (follow_d - 0.85) / max(0.5, cfg.follow_slow_dist - 0.85))
+            target_speed = min(target_speed, max(0.7, cfg.max_speed * ratio))
 
-        if target_speed < self._prev_speed:
-            speed = target_speed
+        # Asymmetric rate limiter (fast decel, smooth accel ramp)
+        if target_speed >= self._prev_speed:
+            speed = min(target_speed, self._prev_speed + cfg.accel_rate * cfg.control_dt)
         else:
-            speed = min(target_speed, self._prev_speed + 0.40)
+            speed = max(target_speed, self._prev_speed - cfg.decel_rate * cfg.control_dt)
         self._prev_speed = speed
 
         debug = {
             "target_angle": target_angle,
             "target_dist": target_dist,
             "front_dist": front_dist,
+            "min_front_dist": min_front_dist,
+            "v_steer": v_steer,
+            "v_obs": v_obs,
             "closest_dist": closest_dist,
             "left_dist": left_dist,
             "right_dist": right_dist,

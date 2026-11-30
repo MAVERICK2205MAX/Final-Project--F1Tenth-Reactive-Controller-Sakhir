@@ -16,6 +16,7 @@ setup(
         (os.path.join('share', package_name, 'urdf'), glob('urdf/*.xacro')),
         (os.path.join('share', package_name, 'rviz'), glob('rviz/*.rviz')),
         (os.path.join('share', package_name, 'maps'), glob('maps/*')),
+        (os.path.join('share', package_name, 'scripts'), glob('scripts/*.sh')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -30,6 +31,7 @@ setup(
             'ftg_controller = f1tenth_sakhir_ftg.ftg_controller_node:main',
             'lap_timer_hud = f1tenth_sakhir_ftg.lap_timer_hud_node:main',
             'sakhir_visualizer = f1tenth_sakhir_ftg.sakhir_visualizer_node:main',
+            'competition_manager = f1tenth_sakhir_ftg.competition_manager:main',
         ],
     },
 )

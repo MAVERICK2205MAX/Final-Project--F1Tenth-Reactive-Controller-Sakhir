@@ -1,0 +1,48 @@
+# ==============================================================================
+# Adaptive Speed Control & 10-Lap Auto-Stop Configuration
+# Used by ftg_controller_ego in Unified Competition & Challenge 1/2
+# ==============================================================================
+ftg_controller_ego:
+  ros__parameters:
+    # Adaptive Speed (Straight = Fast, Corner / Obstacle = Slow)
+    max_speed: 11.5             # m/s on clear straights (|steer| <= straight_angle_thresh)
+    mid_speed: 6.8              # m/s at medium turns (medium_angle_thresh)
+    min_speed: 3.2              # m/s in sharp corners (|steer| > medium_angle_thresh)
+    obstacle_min_speed: 2.6     # m/s floor when obstacle/robot <= slow_dist ahead
+
+    straight_angle_thresh: 8.5  # deg: straightaway jitter tolerance
+    medium_angle_thresh: 15.5   # deg: interpolates max_speed -> mid_speed -> min_speed
+    clear_dist: 6.0             # m: forward clearance >= clear_dist allows max_speed
+    slow_dist: 1.7              # m: forward clearance <= slow_dist limits to obstacle_min_speed
+    obs_cone_deg: 10.0          # deg: narrow forward cone (-10 deg to +10 deg) avoids wall false-braking
+    obs_corridor_half_width: 0.90  # m: filters straight side walls outside track corridor
+
+    # Generous padding & safety bubbles for 0-collision overtaking + obstacles
+    disparity_extend_radius: 0.38
+    bubble_radius: 0.40
+    fwd_bubble_radius: 0.54
+    fwd_bubble_trigger_dist: 5.5
+    side_guard_dist: 0.46
+    pass_speed_base: 3.1
+    follow_slow_dist: 2.15
+    steer_speed_ref: 6.2
+    steer_speed_pow: 1.0
+    steer_lpf_speed_slope: 0.0
+    max_steer_rate: 0.0
+    corridor_brake_enable: false
+
+    # Asymmetric Smooth Speed Ramping (m/s^2 at 50 Hz control_dt=0.02s)
+    accel_rate: 24.0            # brisk straight acceleration ramp
+    decel_rate: 160.0           # instant braking response before hairpins
+    control_dt: 0.02            # s: nominal control loop period (50 Hz)
+
+    brake_accel_eff: 5.2
+    stop_margin: 1.12
+
+    # Automatic Stop & Shutoff after Target Laps
+    target_laps: 10
+    enable_auto_stop: true
+    shutdown_on_finish: false   # keep publishing 0.0 so HUD remains visible for video recording
+    lap_count_topic: '/lap_count'
+    lap_summary_topic: '/ego/lap_summary'
+    odom_topic: '/ego_racecar/odom'

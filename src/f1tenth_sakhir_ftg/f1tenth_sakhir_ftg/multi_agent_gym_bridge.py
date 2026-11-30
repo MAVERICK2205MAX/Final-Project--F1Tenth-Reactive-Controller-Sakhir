@@ -29,6 +29,7 @@ class MultiAgentGymBridge(Node):
         self.declare_parameter('agent_namespaces', ['ego_racecar'])
         self.declare_parameter('initial_poses', [-0.026, 0.0, 1.5263])
         self.declare_parameter('sim_steps_per_tick', 1)
+        self.declare_parameter('sim_speed_multiplier', 1.0)
 
         map_path = self.get_parameter('map_path').value
         map_ext = self.get_parameter('map_img_ext').value
@@ -39,6 +40,7 @@ class MultiAgentGymBridge(Node):
         self.namespaces = list(self.get_parameter('agent_namespaces').value)
         poses_flat = list(self.get_parameter('initial_poses').value)
         self.sim_steps_per_tick = max(1, int(self.get_parameter('sim_steps_per_tick').value))
+        self.sim_speed_multiplier = max(0.1, float(self.get_parameter('sim_speed_multiplier').value))
 
         if self.num_agents < 1:
             raise ValueError('num_agent must be >= 1')
@@ -70,6 +72,7 @@ class MultiAgentGymBridge(Node):
         self.scan_pubs = []
         self.odom_pubs = []
         self.ego_scan_alias_pub = self.create_publisher(LaserScan, '/scan', 10)
+        self.ego_odom_alias_pub = self.create_publisher(Odometry, '/odom', 10)
         self.collision_pub = self.create_publisher(Int32MultiArray, '/sim/collisions', 10)
         self.sim_time_pub = self.create_publisher(Float64, '/sim/time', 10)
 
@@ -93,13 +96,23 @@ class MultiAgentGymBridge(Node):
             10,
         )
 
-        # 100 Hz physics step, 50 Hz sensor/TF publication (halves DDS serialization load for 4 cars)
-        self.drive_timer = self.create_timer(0.01, self._step_timer_cb)
-        self.pub_timer = self.create_timer(0.02, self._pub_timer_cb)
+        # Physics step scaled by sim_speed_multiplier; sensor/TF published every 2nd step (exact 50 Hz sim-time)
+        self._tick_count = 0
+        self.drive_timer = self.create_timer(0.01 / self.sim_speed_multiplier, self._step_timer_cb)
 
         self.get_logger().info(
-            f'MultiAgentGymBridge started with {self.num_agents} agent(s): {self.namespaces}'
+            f'MultiAgentGymBridge started with {self.num_agents} agent(s): {self.namespaces} '
+            f'(speed_multiplier={self.sim_speed_multiplier:.2f}x)'
         )
+        if self.num_agents > 1:
+            dists = []
+            for idx in range(self.num_agents - 1):
+                d = float(np.hypot(
+                    init_poses[idx + 1, 0] - init_poses[idx, 0],
+                    init_poses[idx + 1, 1] - init_poses[idx, 1],
+                ))
+                dists.append(f'{self.namespaces[idx]}->{self.namespaces[idx + 1]}={d:.2f} m')
+            self.get_logger().info('Initial grid spacing: ' + ' | '.join(dists))
 
     def _drive_cb(self, idx: int, msg: AckermannDriveStamped) -> None:
         self.requested_speeds[idx] = float(msg.drive.speed)
@@ -121,11 +134,14 @@ class MultiAgentGymBridge(Node):
         self.sim_time = 0.0
 
     def _step_timer_cb(self) -> None:
+        self._tick_count += 1
         if all(self.drive_ready):
             actions = np.column_stack([self.requested_steers, self.requested_speeds])
             for _ in range(self.sim_steps_per_tick):
                 self.obs, _, self.done, _ = self.env.step(actions)
                 self.sim_time += 0.01
+        if self._tick_count % 2 == 0:
+            self._pub_timer_cb()
 
     def _pub_timer_cb(self) -> None:
         ts = self.get_clock().now().to_msg()
@@ -177,6 +193,8 @@ class MultiAgentGymBridge(Node):
             odom.twist.twist.linear.y = vy
             odom.twist.twist.angular.z = wz
             self.odom_pubs[idx].publish(odom)
+            if idx == 0:
+                self.ego_odom_alias_pub.publish(odom)
 
             # TFs: map -> base_link, base_link -> laser, front wheels
             t_base = TransformStamped()

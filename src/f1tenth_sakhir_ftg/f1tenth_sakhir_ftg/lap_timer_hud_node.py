@@ -1,6 +1,7 @@
 """Automatic Multi-Car Lap Counter, Individual Lap-by-Lap Timer, Pairwise Overtake Feed & HUD."""
 
 import csv
+import json
 import math
 import os
 import threading
@@ -9,9 +10,9 @@ import time
 import numpy as np
 import rclpy
 from rclpy.node import Node
-from geometry_msgs.msg import PoseStamped
-from nav_msgs.msg import Odometry, Path
-from std_msgs.msg import ColorRGBA, Float64, Int32MultiArray
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from nav_msgs.msg import Odometry
+from std_msgs.msg import Bool, ColorRGBA, Float64, Int32, Int32MultiArray, String
 from visualization_msgs.msg import Marker, MarkerArray
 
 
@@ -70,6 +71,41 @@ class LapTimerHUDNode(Node):
 
         # Per-car telemetry state
         self.lock = threading.Lock()
+        self.phase = 1 if self.num_agents == 1 else 2
+        self.banner = ''
+        self.subscribed_namespaces = set(self.namespaces)
+        self._init_telemetry_state_locked()
+
+        latched_qos = QoSProfile(
+            depth=1,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=ReliabilityPolicy.RELIABLE,
+        )
+
+        self.speed_marker_pub = self.create_publisher(Marker, '/ego_speed_marker', 10)
+        self.car_labels_pub = self.create_publisher(MarkerArray, '/car_labels', 10)
+        self.lap_count_pub = self.create_publisher(Int32, '/lap_count', 10)
+        self.lap_summary_pub = self.create_publisher(String, '/ego/lap_summary', 10)
+        self.all_done_pub = self.create_publisher(Bool, '/all_laps_done', 10)
+        self.all_summary_pub = self.create_publisher(String, '/all_cars_summary', 10)
+
+        self.create_subscription(Float64, '/sim/time', self._sim_time_cb, 10)
+        self.create_subscription(Int32MultiArray, '/sim/collisions', self._collisions_cb, 10)
+        self.create_subscription(String, '/competition_phase', self._phase_cb, latched_qos)
+        for idx, ns in enumerate(self.namespaces):
+            self.create_subscription(
+                Odometry,
+                f'/{ns}/odom',
+                lambda msg, agent_idx=idx: self._odom_cb(agent_idx, msg),
+                10,
+            )
+
+        self.hud_timer = self.create_timer(0.05, self._publish_telemetry)
+        self.get_logger().info(
+            f'LapTimerHUD started for {self.student_name} ({self.student_id}) | {self.challenge_title}'
+        )
+
+    def _init_telemetry_state_locked(self) -> None:
         self.sim_time = 0.0
         self.has_sim_time = False
         self.wall_t0 = time.monotonic()
@@ -82,11 +118,9 @@ class LapTimerHUDNode(Node):
         self.lap_start_time = [0.0] * self.num_agents
         self.lap_times: list[list[float]] = [[] for _ in range(self.num_agents)]
 
-        # Per-car collision counters
         self.collision_counts = [0] * self.num_agents
         self.in_collision_prev = [False] * self.num_agents
 
-        # Centerline progress & pairwise overtake tracking
         self.agent_s = [0.0] * self.num_agents
         self.agent_wrap_laps = [0] * self.num_agents
         self.agent_prev_s = [0.0] * self.num_agents
@@ -95,28 +129,48 @@ class LapTimerHUDNode(Node):
         self.overtakes_by = [0] * self.num_agents
         self.overtake_events: list[str] = []
 
-        # Ego path trail
-        self.path_msg = Path()
-        self.path_msg.header.frame_id = 'map'
-        self.last_path_xy = None
+    def _phase_cb(self, msg: String) -> None:
+        try:
+            data = json.loads(msg.data)
+        except Exception:
+            return
+        phase_val = data.get('phase')
+        new_subs: list[tuple[int, str]] = []
+        with self.lock:
+            if 'banner' in data:
+                self.banner = str(data['banner'])
+            if 'title' in data:
+                self.challenge_title = str(data['title'])
 
-        self.hud_marker_pub = self.create_publisher(MarkerArray, '/hud_markers', 10)
-        self.path_pub = self.create_publisher(Path, '/ego_path', 10)
+            if phase_val in (1, 2):
+                new_ns = list(data.get('agent_namespaces', ['ego_racecar'] if phase_val == 1 else ['ego_racecar', 'opp1', 'opp2', 'opp3']))
+                self.phase = int(phase_val)
+                self.num_agents = len(new_ns)
+                self.namespaces = new_ns
+                self.display_names = ['EGO' if i == 0 else f'OPP {i}' for i in range(self.num_agents)]
+                if 'target_laps' in data:
+                    self.target_laps = int(data['target_laps'])
+                if 'banner' not in data:
+                    self.banner = ''
+                self._init_telemetry_state_locked()
+                for idx, ns in enumerate(self.namespaces):
+                    if ns not in self.subscribed_namespaces:
+                        self.subscribed_namespaces.add(ns)
+                        new_subs.append((idx, ns))
 
-        self.create_subscription(Float64, '/sim/time', self._sim_time_cb, 10)
-        self.create_subscription(Int32MultiArray, '/sim/collisions', self._collisions_cb, 10)
-        for idx, ns in enumerate(self.namespaces):
+        for idx, ns in new_subs:
             self.create_subscription(
                 Odometry,
                 f'/{ns}/odom',
-                lambda msg, agent_idx=idx: self._odom_cb(agent_idx, msg),
+                lambda m, agent_idx=idx: self._odom_cb(agent_idx, m),
                 10,
             )
+            self.get_logger().info(f'Phase switch subscribed to /{ns}/odom')
 
-        self.hud_timer = self.create_timer(0.1, self._publish_rviz_hud)
-        self.get_logger().info(
-            f'LapTimerHUD started for {self.student_name} ({self.student_id}) | {self.challenge_title}'
-        )
+        if phase_val in (1, 2):
+            self.get_logger().info(
+                f'Switched LapTimerHUD to Phase {phase_val} ({self.num_agents} agent(s)): {self.challenge_title}'
+            )
 
     def _now_race_time(self) -> float:
         if self.has_sim_time:
@@ -152,6 +206,8 @@ class LapTimerHUDNode(Node):
         t_now = self._now_race_time()
 
         with self.lock:
+            if agent_idx >= self.num_agents:
+                return
             is_first_odom = not self.has_odom[agent_idx]
             self.agent_xy[agent_idx] = (x, y)
             self.agent_speeds[agent_idx] = vx
@@ -220,31 +276,11 @@ class LapTimerHUDNode(Node):
                         f'=== [{self.display_names[agent_idx]}] LAP {lap_n}/{self.target_laps}: '
                         f'{lap_dt:.2f}s | BEST: {best:.2f}s | COL: {self.collision_counts[agent_idx]} ==='
                     )
+                    if agent_idx == 0:
+                        lm = Int32()
+                        lm.data = int(lap_n)
+                        self.lap_count_pub.publish(lm)
             self.prev_proj[agent_idx] = s_proj
-
-            # Ego path trail with jump guard
-            # Only accumulate path after the car has left the start area (avoids teleport artifacts)
-            if agent_idx == 0 and self.left_start[0]:
-                jump_dist = (
-                    0.0
-                    if self.last_path_xy is None
-                    else math.hypot(x - self.last_path_xy[0], y - self.last_path_xy[1])
-                )
-                # Teleport / reset detected: clear entire trail to avoid cyan streak artifacts
-                if jump_dist > 1.8:
-                    self.path_msg.poses.clear()
-                    self.last_path_xy = None
-                if self.last_path_xy is None or jump_dist >= 0.25:
-                    ps = PoseStamped()
-                    ps.header = msg.header
-                    ps.pose = msg.pose.pose
-                    # Sanity-check pose coordinates are non-zero / non-NaN before appending
-                    if math.isfinite(x) and math.isfinite(y) and (abs(x) + abs(y)) > 0.01:
-                        self.path_msg.poses.append(ps)
-                        # Cap trail at 500 poses; Line Display handles disconnected segs cleanly
-                        if len(self.path_msg.poses) > 500:
-                            self.path_msg.poses = self.path_msg.poses[-500:]
-                        self.last_path_xy = (x, y)
 
     def get_snapshot(self) -> dict:
         with self.lock:
@@ -279,6 +315,10 @@ class LapTimerHUDNode(Node):
             ego = cars[0]
             return {
                 'race_time': t_now,
+                'phase': self.phase,
+                'num_agents': self.num_agents,
+                'challenge_title': self.challenge_title,
+                'banner': self.banner,
                 'cars': cars,
                 'total_collisions': sum(self.collision_counts),
                 'overtake_events': list(self.overtake_events),
@@ -297,102 +337,112 @@ class LapTimerHUDNode(Node):
                 'y': ego['y'],
             }
 
-    def _publish_rviz_hud(self) -> None:
+    def _publish_telemetry(self) -> None:
         snap = self.get_snapshot()
         stamp = self.get_clock().now().to_msg()
-        markers = MarkerArray()
+        ego_snap = snap['cars'][0]
 
-        beacon_palette = [
-            ColorRGBA(r=0.15, g=0.60, b=1.0, a=0.95),
-            ColorRGBA(r=1.0, g=0.35, b=0.15, a=0.95),
-            ColorRGBA(r=0.15, g=0.90, b=0.45, a=0.95),
-            ColorRGBA(r=1.0, g=0.85, b=0.15, a=0.95),
-        ]
-
-        for idx, car in enumerate(snap['cars']):
-            col = beacon_palette[idx % len(beacon_palette)]
-            dot = Marker()
-            dot.header.frame_id = 'map'
-            dot.header.stamp = stamp
-            dot.ns = 'car_beacons'
-            dot.id = 10 + idx
-            dot.type = Marker.SPHERE
-            dot.action = Marker.ADD
-            dot.pose.position.x = float(car['x'])
-            dot.pose.position.y = float(car['y'])
-            dot.pose.position.z = 0.45
-            dot.scale.x = 1.35 if idx == 0 else 1.15
-            dot.scale.y = 1.35 if idx == 0 else 1.15
-            dot.scale.z = 0.55
-            dot.color = col
-            markers.markers.append(dot)
-
-            # Floating per-car telemetry badge above each car
-            tag = Marker()
-            tag.header.frame_id = 'map'
-            tag.header.stamp = stamp
-            tag.ns = 'hud_car'
-            tag.id = idx
-            tag.type = Marker.TEXT_VIEW_FACING
-            tag.action = Marker.ADD
-            tag.pose.position.x = float(car['x'])
-            tag.pose.position.y = float(car['y'])
-            tag.pose.position.z = 2.5 if idx == 0 else 2.0
-            tag.scale.z = 1.30 if idx == 0 else 1.05
-            if car['collisions'] > 0:
-                tag.color = ColorRGBA(r=1.0, g=0.25, b=0.25, a=1.0)
-            else:
-                tag.color = col
-            best_s = f"{car['fastest_lap']:.2f}s" if car['fastest_lap'] is not None else '--.--'
-            tag.text = (
-                f"{car['name']} L{car['current_lap']}/{self.target_laps} | "
-                f"{car['current_lap_time']:.1f}s | BEST {best_s} | {car['speed']:.1f}m/s"
-            )
-            markers.markers.append(tag)
-
-        # Trackside scoreboard — large, bright, dark-background-friendly text
-        board = Marker()
-        board.header.frame_id = 'map'
-        board.header.stamp = stamp
-        board.ns = 'hud_scoreboard'
-        board.id = 100
-        board.type = Marker.TEXT_VIEW_FACING
-        board.action = Marker.ADD
-        board.pose.position.x = -8.0
-        board.pose.position.y = 30.0
-        board.pose.position.z = 5.0
-        board.scale.z = 1.6   # was 1.2 — increased 33% for readability
-        board.color = ColorRGBA(r=1.0, g=0.98, b=0.60, a=1.0)  # bright yellow; crisp on any bg
-
-        lines = [
-            f"★ {self.student_name}  (ID: {self.student_id})",
-            f"Track: Sakhir  |  {self.challenge_title}",
-            f"Race Time: {snap['race_time']:.1f}s   |   TOTAL COLLISIONS: {snap['total_collisions']}",
-        ]
-        if self.num_agents == 1:
-            c0 = snap['cars'][0]
-            b0 = f"{c0['fastest_lap']:.2f}s" if c0['fastest_lap'] is not None else '--.--'
-            lines.append(f"LAP: {c0['completed_count']}/{self.target_laps} done (On Lap {c0['current_lap']})")
-            lines.append(f"LIVE: {c0['current_lap_time']:.2f}s | BEST: {b0} | {c0['speed']:.2f} m/s")
-            for idx, lt in enumerate(c0['lap_times'][-10:]):
-                lines.append(f"Lap {idx + 1}: {lt:.2f}s")
+        # Lightweight live speedometer attached to ego_racecar/base_link
+        ego_v = float(ego_snap['speed'])
+        if ego_v >= 9.0:
+            spd_color = ColorRGBA(r=0.05, g=0.20, b=0.65, a=1.0)  # Navy Blue (fast)
+        elif ego_v >= 6.0:
+            spd_color = ColorRGBA(r=0.85, g=0.40, b=0.0, a=1.0)   # Dark Orange (medium)
         else:
-            for c in snap['cars']:
-                bc = f"{c['fastest_lap']:.2f}s" if c['fastest_lap'] is not None else '--.--'
-                lines.append(
-                    f"P{c['rank']} {c['name']}: {c['completed_count']}/{self.target_laps} done "
-                    f"(Lap {c['current_lap']}: {c['current_lap_time']:.1f}s | Best {bc} | OT:{c['overtakes']} | Col:{c['collisions']})"
-                )
-            for evt in snap['overtake_events'][-4:]:
-                lines.append(evt)
+            spd_color = ColorRGBA(r=0.82, g=0.08, b=0.12, a=1.0)  # Crimson Red (slow/cornering)
 
-        board.text = '\n'.join(lines)
-        markers.markers.append(board)
+        spd_m = Marker()
+        spd_m.header.frame_id = 'map'
+        spd_m.header.stamp = stamp
+        spd_m.ns = 'ego_speedometer'
+        spd_m.id = 0
+        spd_m.type = Marker.TEXT_VIEW_FACING
+        spd_m.action = Marker.ADD
+        spd_m.pose.position.x = float(ego_snap['x']) - 2.2
+        spd_m.pose.position.y = float(ego_snap['y'])
+        spd_m.pose.position.z = 1.50
+        spd_m.scale.z = 0.72
+        spd_m.color = spd_color
+        spd_m.text = f"{ego_v:.2f} m/s"
+        self.speed_marker_pub.publish(spd_m)
 
-        self.hud_marker_pub.publish(markers)
-        if self.path_msg.poses:
-            self.path_msg.header.stamp = stamp
-            self.path_pub.publish(self.path_msg)
+        # Tiny clean robot tags in Challenge 2 (R1 blue, R2 orange, R3 green)
+        lbls = MarkerArray()
+        if self.num_agents > 1:
+            tag_colors = [
+                ColorRGBA(r=1.0, g=0.25, b=0.20, a=1.0),
+                ColorRGBA(r=0.25, g=0.65, b=1.0, a=1.0),
+                ColorRGBA(r=1.0, g=0.60, b=0.15, a=1.0),
+                ColorRGBA(r=0.25, g=0.92, b=0.45, a=1.0),
+            ]
+            for idx, c_snap in enumerate(snap['cars']):
+                if idx == 0:
+                    continue  # ego already displays live speedometer
+                tm = Marker()
+                tm.header.frame_id = 'map'
+                tm.header.stamp = stamp
+                tm.ns = 'car_labels'
+                tm.id = idx
+                tm.type = Marker.TEXT_VIEW_FACING
+                tm.action = Marker.ADD
+                tm.pose.position.x = float(c_snap['x']) - 2.0
+                tm.pose.position.y = float(c_snap['y'])
+                tm.pose.position.z = 1.50
+                tm.scale.z = 0.70
+                tm.color = tag_colors[idx % len(tag_colors)]
+                tm.text = f'R{idx}'
+                lbls.markers.append(tm)
+        else:
+            for idx in range(1, 4):
+                dm = Marker()
+                dm.header.frame_id = 'map'
+                dm.header.stamp = stamp
+                dm.ns = 'car_labels'
+                dm.id = idx
+                dm.action = Marker.DELETE
+                lbls.markers.append(dm)
+        self.car_labels_pub.publish(lbls)
+
+        lap_msg = Int32()
+        lap_msg.data = int(ego_snap['completed_count'])
+        self.lap_count_pub.publish(lap_msg)
+
+        sum_msg = String()
+        sum_msg.data = json.dumps({
+            'completed_laps': int(ego_snap['completed_count']),
+            'lap_times': [round(float(t), 4) for t in ego_snap['lap_times']],
+            'fastest_lap': round(float(ego_snap['fastest_lap']), 4) if ego_snap['fastest_lap'] is not None else None,
+            'total_elapsed': round(float(sum(ego_snap['lap_times'])), 4) if ego_snap['lap_times'] else round(float(snap['race_time']), 4),
+            'race_time': round(float(snap['race_time']), 4),
+            'collisions': int(ego_snap['collisions']),
+        })
+        self.lap_summary_pub.publish(sum_msg)
+
+        all_done = all(c['completed_count'] >= self.target_laps for c in snap['cars'])
+        done_msg = Bool()
+        done_msg.data = bool(all_done)
+        self.all_done_pub.publish(done_msg)
+
+        all_sum = String()
+        all_sum.data = json.dumps({
+            'all_done': bool(all_done),
+            'race_time': round(float(snap['race_time']), 4),
+            'total_collisions': int(snap['total_collisions']),
+            'ego_overtakes': int(ego_snap['overtakes']),
+            'cars': [
+                {
+                    'name': 'EGO' if i == 0 else f'R{i}',
+                    'namespace': c['namespace'],
+                    'completed_laps': int(c['completed_count']),
+                    'lap_times': [round(float(t), 4) for t in c['lap_times']],
+                    'fastest_lap': round(float(c['fastest_lap']), 4) if c['fastest_lap'] is not None else None,
+                    'collisions': int(c['collisions']),
+                    'overtakes': int(c['overtakes']),
+                }
+                for i, c in enumerate(snap['cars'])
+            ],
+        })
+        self.all_summary_pub.publish(all_sum)
 
 
 def run_with_tk_hud(node: LapTimerHUDNode) -> None:
@@ -401,167 +451,107 @@ def run_with_tk_hud(node: LapTimerHUDNode) -> None:
     root = tk.Tk()
     root.title('F1TENTH Sakhir Telemetry HUD')
     root.configure(bg='#0d1117')
+    root.resizable(True, True)
     try:
         root.attributes('-topmost', True)
     except Exception:
         pass
 
-    if node.num_agents == 1:
-        _run_single_car_tk(root, node)
-    else:
-        _run_multi_car_tk(root, node)
+    init_multi = node.num_agents > 1
+    root.geometry('350x405+15+15' if init_multi else '320x345+15+15')
 
-
-def _run_single_car_tk(root, node: LapTimerHUDNode) -> None:
-    import tkinter as tk
-
-    root.geometry('500x620+20+20')
     tk.Label(
         root,
-        text=f"{node.student_name}",
-        font=('DejaVu Sans', 11, 'bold'),
+        text=f"{node.student_name}  ({node.student_id})",
+        font=('DejaVu Sans', 9, 'bold'),
         fg='#58a6ff',
         bg='#0d1117',
-    ).pack(pady=(10, 0))
+    ).pack(pady=(6, 0))
+
+    title_var = tk.StringVar(value=f"Track: Sakhir  |  {node.challenge_title}")
     tk.Label(
         root,
-        text=f"ID: {node.student_id}  |  Track: Sakhir",
-        font=('DejaVu Sans', 10),
-        fg='#79c0ff',
+        textvariable=title_var,
+        font=('DejaVu Sans', 8, 'bold'),
+        fg='#8b949e',
         bg='#0d1117',
-    ).pack(pady=(2, 2))
-    tk.Label(
+    ).pack(pady=(0, 3))
+
+    banner_var = tk.StringVar(value='')
+    banner_lbl = tk.Label(
         root,
-        text=node.challenge_title,
-        font=('DejaVu Sans', 10),
-        fg='#c9d1d9',
-        bg='#0d1117',
-    ).pack(pady=(0, 8))
-
-    lap_var = tk.StringVar(value=f'LAP  1 / {node.target_laps}')
-    time_var = tk.StringVar(value='00.00 s')
-    best_var = tk.StringVar(value='FASTEST: --.-- s')
-    status_var = tk.StringVar(value='COLLISIONS: 0   |   SPEED: 0.00 m/s')
-    splits_var = tk.StringVar(value='Waiting for Lap 1 completion...')
-
-    tk.Label(root, textvariable=lap_var, font=('DejaVu Sans', 26, 'bold'), fg='#f0f6fc', bg='#161b22', width=18, pady=6).pack(pady=4)
-    tk.Label(root, textvariable=time_var, font=('DejaVu Sans Mono', 24, 'bold'), fg='#3fb950', bg='#0d1117').pack(pady=2)
-    tk.Label(root, textvariable=best_var, font=('DejaVu Sans Mono', 13, 'bold'), fg='#d29922', bg='#0d1117').pack(pady=2)
-    status_lbl = tk.Label(root, textvariable=status_var, font=('DejaVu Sans Mono', 11, 'bold'), fg='#3fb950', bg='#161b22', width=38, pady=5)
-    status_lbl.pack(pady=6)
-    tk.Label(root, text='COMPLETED LAP TIMES', font=('DejaVu Sans', 10, 'bold'), fg='#8b949e', bg='#0d1117').pack(pady=(8, 2))
-    tk.Label(
-        root,
-        textvariable=splits_var,
-        font=('DejaVu Sans Mono', 11),
-        fg='#e6edf3',
-        bg='#161b22',
-        justify='left',
-        anchor='nw',
-        width=36,
-        height=12,
-        padx=12,
-        pady=8,
-    ).pack(pady=4)
-
-    def tick():
-        if not rclpy.ok():
-            root.destroy()
-            return
-        for _ in range(15):
-            rclpy.spin_once(node, timeout_sec=0.0)
-        snap = node.get_snapshot()
-        c0 = snap['cars'][0]
-        done_n = c0['completed_count']
-        lap_var.set(f"DONE: {done_n} / {node.target_laps} LAPS" if done_n >= node.target_laps else f"LAP  {c0['current_lap']} / {node.target_laps}")
-        time_var.set(f"{c0['current_lap_time']:05.2f} s")
-        if c0['fastest_lap'] is not None:
-            best_var.set(f"FASTEST LAP: {c0['fastest_lap']:.2f} s")
-        status_var.set(f"COLLISIONS: {c0['collisions']}   |   SPEED: {c0['speed']:.2f} m/s")
-        status_lbl.configure(fg='#f85149' if c0['collisions'] > 0 else '#3fb950')
-        if c0['lap_times']:
-            best_t = min(c0['lap_times'])
-            lines = [
-                f"Lap {idx + 1:2d}:  {lt:6.2f} s{'  ★ BEST' if abs(lt - best_t) < 1e-6 else ''}"
-                for idx, lt in enumerate(c0['lap_times'])
-            ]
-            splits_var.set('\n'.join(lines))
-        root.after(40, tick)
-
-    root.after(40, tick)
-    try:
-        root.mainloop()
-    except KeyboardInterrupt:
-        pass
-
-
-def _run_multi_car_tk(root, node: LapTimerHUDNode) -> None:
-    import tkinter as tk
-
-    root.geometry('920x780+15+15')
-    tk.Label(
-        root,
-        text=f"{node.student_name}  |  ID: {node.student_id}  |  Track: Sakhir",
-        font=('DejaVu Sans', 12, 'bold'),
-        fg='#58a6ff',
-        bg='#0d1117',
-    ).pack(pady=(8, 0))
-    tk.Label(
-        root,
-        text=node.challenge_title,
-        font=('DejaVu Sans', 10),
-        fg='#79c0ff',
-        bg='#0d1117',
-    ).pack(pady=(2, 4))
-
-    header_var = tk.StringVar(value='RACE TIME: 0.00 s   |   ALL-CAR COLLISIONS: 0')
-    header_lbl = tk.Label(
-        root,
-        textvariable=header_var,
-        font=('DejaVu Sans Mono', 11, 'bold'),
-        fg='#3fb950',
-        bg='#161b22',
-        width=78,
-        pady=4,
+        textvariable=banner_var,
+        font=('DejaVu Sans', 9, 'bold'),
+        fg='#0d1117',
+        bg='#d29922',
+        wraplength=330,
+        pady=3,
+        padx=4,
     )
-    header_lbl.pack(pady=(0, 8))
 
-    grid = tk.Frame(root, bg='#0d1117')
-    grid.pack(fill='both', expand=True, padx=10)
-    grid.columnconfigure(0, weight=1)
-    grid.columnconfigure(1, weight=1)
+    lap_var = tk.StringVar(value=f'LAP 1/{node.target_laps}')
+    time_var = tk.StringVar(value='00.00s')
+    best_var = tk.StringVar(value='FASTEST: --.-- s')
+    status_var = tk.StringVar(value='COL: 0  |  SPEED: 0.00 m/s')
+    opp_var = tk.StringVar(value='R1: 0/10  |  R2: 0/10  |  R3: 0/10')
 
-    colors = ['#58a6ff', '#ff7b72', '#3fb950', '#d29922']
-    card_vars = []
-    for idx in range(node.num_agents):
-        r, c = divmod(idx, 2)
-        frame = tk.Frame(grid, bg='#161b22', highlightbackground=colors[idx % 4], highlightthickness=2, padx=10, pady=6)
-        frame.grid(row=r, column=c, sticky='nsew', padx=6, pady=6)
-
-        title_v = tk.StringVar(value=f"{node.display_names[idx]}  [P{idx + 1}]  —  LAP 1 / {node.target_laps} (0 done)")
-        stats_v = tk.StringVar(value='Live: 0.00s | Best: --.-- | 0.0 m/s | OT: 0 | Col: 0')
-        laps_v = tk.StringVar(value='Completed laps will appear here...')
-
-        tk.Label(frame, textvariable=title_v, font=('DejaVu Sans', 11, 'bold'), fg=colors[idx % 4], bg='#161b22', anchor='w').pack(fill='x')
-        tk.Label(frame, textvariable=stats_v, font=('DejaVu Sans Mono', 9, 'bold'), fg='#f0f6fc', bg='#161b22', anchor='w').pack(fill='x', pady=(2, 4))
-        tk.Label(frame, textvariable=laps_v, font=('DejaVu Sans Mono', 9), fg='#c9d1d9', bg='#0d1117', justify='left', anchor='nw', width=42, height=6, padx=6, pady=4).pack(fill='both', expand=True)
-        card_vars.append((title_v, stats_v, laps_v))
-
-    tk.Label(root, text='LIVE OVERTAKE LOG (WHO OVERTOOK WHOM)', font=('DejaVu Sans', 10, 'bold'), fg='#79c0ff', bg='#0d1117').pack(pady=(6, 2))
-    ot_var = tk.StringVar(value='Waiting for first overtake...')
+    top_row = tk.Frame(root, bg='#161b22', padx=8, pady=5)
+    top_row.pack(fill='x', padx=8, pady=(0, 4))
     tk.Label(
+        top_row, textvariable=lap_var, font=('DejaVu Sans', 15, 'bold'),
+        fg='#f0f6fc', bg='#161b22', anchor='w'
+    ).pack(side='left')
+    tk.Label(
+        top_row, textvariable=time_var, font=('DejaVu Sans Mono', 15, 'bold'),
+        fg='#3fb950', bg='#161b22', anchor='e'
+    ).pack(side='right')
+
+    tk.Label(
+        root, textvariable=best_var, font=('DejaVu Sans Mono', 10, 'bold'),
+        fg='#d29922', bg='#0d1117'
+    ).pack(pady=(1, 1))
+    status_lbl = tk.Label(
+        root, textvariable=status_var, font=('DejaVu Sans Mono', 10, 'bold'),
+        fg='#3fb950', bg='#161b22', pady=3
+    )
+    status_lbl.pack(fill='x', padx=8, pady=(2, 3))
+
+    opp_lbl = tk.Label(
+        root, textvariable=opp_var, font=('DejaVu Sans Mono', 9, 'bold'),
+        fg='#79c0ff', bg='#161b22', pady=3
+    )
+    if init_multi:
+        opp_lbl.pack(fill='x', padx=8, pady=(0, 3))
+
+    grid_hdr = tk.Label(
         root,
-        textvariable=ot_var,
-        font=('DejaVu Sans Mono', 10),
-        fg='#e6edf3',
-        bg='#161b22',
-        justify='left',
-        anchor='nw',
-        width=82,
-        height=7,
-        padx=10,
-        pady=6,
-    ).pack(pady=(0, 10), padx=12, fill='x')
+        text='EGO COMPLETED LAPS (1-10)' if init_multi else 'LAP TIMES (1-10)',
+        font=('DejaVu Sans', 8, 'bold'),
+        fg='#8b949e',
+        bg='#0d1117',
+    )
+    grid_hdr.pack(pady=(2, 2))
+
+    grid_frame = tk.Frame(root, bg='#161b22', padx=6, pady=5)
+    grid_frame.pack(fill='both', expand=True, padx=8, pady=(0, 6))
+    grid_frame.columnconfigure(0, weight=1)
+    grid_frame.columnconfigure(1, weight=1)
+
+    lap_vars = []
+    lap_labels = []
+    for i in range(node.target_laps):
+        col = 0 if i < 5 else 1
+        row = i if i < 5 else i - 5
+        v = tk.StringVar(value=f'L{i + 1:2d}:  --.--s')
+        lbl = tk.Label(
+            grid_frame, textvariable=v, font=('DejaVu Sans Mono', 9),
+            fg='#c9d1d9', bg='#161b22', anchor='w', padx=4, pady=1
+        )
+        lbl.grid(row=row, column=col, sticky='ew')
+        lap_vars.append(v)
+        lap_labels.append(lbl)
+
+    layout_state = {'multi': init_multi, 'banner': False}
 
     def tick():
         if not rclpy.ok():
@@ -570,32 +560,78 @@ def _run_multi_car_tk(root, node: LapTimerHUDNode) -> None:
         for _ in range(25):
             rclpy.spin_once(node, timeout_sec=0.0)
         snap = node.get_snapshot()
-        header_var.set(
-            f"RACE TIME: {snap['race_time']:6.2f} s   |   ALL-CAR COLLISIONS: {snap['total_collisions']}   |   TOTAL OVERTAKES: {len(snap['overtake_events'])}"
-        )
-        header_lbl.configure(fg='#f85149' if snap['total_collisions'] > 0 else '#3fb950')
+        cars = snap['cars']
+        ego = cars[0]
+        is_multi = snap['num_agents'] > 1
+        banner = snap.get('banner', '')
+        has_banner = bool(banner)
 
-        for idx, car in enumerate(snap['cars']):
-            title_v, stats_v, laps_v = card_vars[idx]
-            done_n = car['completed_count']
-            lap_label = f"DONE {done_n}/{node.target_laps}" if done_n >= node.target_laps else f"LAP {car['current_lap']}/{node.target_laps} ({done_n} done)"
-            title_v.set(f"{car['name']}  [P{car['rank']}/{node.num_agents}]  —  {lap_label}")
-            best_s = f"{car['fastest_lap']:.2f}s" if car['fastest_lap'] is not None else '--.--'
-            stats_v.set(
-                f"Live:{car['current_lap_time']:5.1f}s | Best:{best_s} | {car['speed']:4.1f}m/s | OT:{car['overtakes']} | Col:{car['collisions']}"
+        title_var.set(f"Track: Sakhir  |  {snap['challenge_title']}")
+
+        if has_banner != layout_state['banner'] or is_multi != layout_state['multi']:
+            layout_state['banner'] = has_banner
+            layout_state['multi'] = is_multi
+            if has_banner:
+                banner_var.set(banner)
+                is_complete = 'COMPLETE - 0 COLLISIONS' in banner
+                banner_lbl.configure(bg='#3fb950' if is_complete else '#d29922')
+                banner_lbl.pack(fill='x', padx=8, pady=(0, 4), before=top_row)
+            else:
+                banner_lbl.pack_forget()
+            if is_multi:
+                opp_lbl.pack(fill='x', padx=8, pady=(0, 3), before=grid_hdr)
+                grid_hdr.configure(text='EGO COMPLETED LAPS (1-10)')
+            else:
+                opp_lbl.pack_forget()
+                grid_hdr.configure(text='LAP TIMES (1-10)')
+            h = 345 + (55 if is_multi else 0) + (38 if has_banner else 0)
+            w = 350 if (is_multi or has_banner) else 320
+            root.geometry(f'{w}x{h}+15+15')
+        elif has_banner:
+            banner_var.set(banner)
+
+        done_n = ego['completed_count']
+        if is_multi:
+            all_done = all(c['completed_count'] >= node.target_laps for c in cars)
+            if all_done:
+                lap_var.set('ALL 4 DONE')
+            elif done_n >= node.target_laps:
+                lap_var.set(f"EGO DONE ({done_n}/{node.target_laps})")
+            else:
+                lap_var.set(f"EGO LAP {ego['current_lap']}/{node.target_laps}")
+
+            best_s = f"{ego['fastest_lap']:.2f}s" if ego['fastest_lap'] is not None else '--.--s'
+            best_var.set(f"FASTEST: {best_s}  |  OVERTAKES: {ego['overtakes']}")
+            status_var.set(f"SPEED: {ego['speed']:.2f} m/s  |  TOTAL COL: {snap['total_collisions']}")
+            status_lbl.configure(fg='#f85149' if snap['total_collisions'] > 0 else '#3fb950')
+            opp_parts = [f"R{i}: {cars[i]['completed_count']}/{node.target_laps}" for i in range(1, len(cars))]
+            opp_var.set('  |  '.join(opp_parts))
+        else:
+            lap_var.set(
+                f"DONE {done_n}/{node.target_laps}"
+                if done_n >= node.target_laps
+                else f"LAP {ego['current_lap']}/{node.target_laps}"
             )
-            if car['lap_times']:
-                best_t = min(car['lap_times'])
-                items = [
-                    f"L{k+1:2d}:{lt:5.1f}s{'*' if abs(lt-best_t)<1e-6 else ' '}"
-                    for k, lt in enumerate(car['lap_times'])
-                ]
-                # Format 2 entries per line so all 10 laps fit cleanly in 5 lines
-                rows = ['   '.join(items[p : p + 2]) for p in range(0, len(items), 2)]
-                laps_v.set('\n'.join(rows))
+            best_var.set(
+                f"FASTEST LAP: {ego['fastest_lap']:.2f} s"
+                if ego['fastest_lap'] is not None
+                else 'FASTEST: --.-- s'
+            )
+            status_var.set(f"COL: {ego['collisions']}  |  SPEED: {ego['speed']:.2f} m/s")
+            status_lbl.configure(fg='#f85149' if ego['collisions'] > 0 else '#3fb950')
 
-        if snap['overtake_events']:
-            ot_var.set('\n'.join(snap['overtake_events'][-7:]))
+        time_var.set(f"{ego['current_lap_time']:05.2f}s")
+
+        best_t = min(ego['lap_times']) if ego['lap_times'] else None
+        for idx in range(node.target_laps):
+            if idx < len(ego['lap_times']):
+                lt = ego['lap_times'][idx]
+                is_best = best_t is not None and abs(lt - best_t) < 1e-6
+                lap_vars[idx].set(f"L{idx + 1:2d}: {lt:6.2f}s{'*' if is_best else ' '}")
+                lap_labels[idx].configure(fg='#3fb950' if is_best else '#e6edf3')
+            else:
+                lap_vars[idx].set(f"L{idx + 1:2d}:  --.--s")
+                lap_labels[idx].configure(fg='#6e7681')
 
         root.after(40, tick)
 
