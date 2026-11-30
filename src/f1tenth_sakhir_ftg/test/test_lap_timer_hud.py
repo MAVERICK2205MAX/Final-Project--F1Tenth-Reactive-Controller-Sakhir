@@ -1,10 +1,15 @@
 import csv
+import os
 import rclpy
 from rclpy.parameter import Parameter
 from nav_msgs.msg import Odometry
 from std_msgs.msg import Float64, Int32MultiArray
 
 from f1tenth_sakhir_ftg.lap_timer_hud_node import LapTimerHUDNode
+
+_CENTERLINE_CSV = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)), 'maps', 'sakhir_centerline.csv'
+)
 
 
 def _make_odom(x: float, y: float, vx: float = 5.5) -> Odometry:
@@ -21,7 +26,7 @@ def test_lap_timer_counts_10_laps_and_overtakes():
         node = LapTimerHUDNode()
         node.enable_gui_hud = False
         pts = []
-        with open('/home/maverick/f1tenth_final/src/f1tenth_sakhir_ftg/maps/sakhir_centerline.csv') as f:
+        with open(_CENTERLINE_CSV) as f:
             for row in csv.DictReader(f):
                 pts.append((float(row['x']), float(row['y'])))
 
@@ -74,13 +79,13 @@ def test_multicar_hud_tracks_all_4_cars_and_pairwise_overtakes():
                 Parameter('agent_namespaces', value=['ego_racecar', 'opp_1', 'opp_2', 'opp_3']),
                 Parameter(
                     'centerline_csv',
-                    value='/home/maverick/f1tenth_final/src/f1tenth_sakhir_ftg/maps/sakhir_centerline.csv',
+                    value=_CENTERLINE_CSV,
                 ),
             ]
         )
 
         pts = []
-        with open('/home/maverick/f1tenth_final/src/f1tenth_sakhir_ftg/maps/sakhir_centerline.csv') as f:
+        with open(_CENTERLINE_CSV) as f:
             for row in csv.DictReader(f):
                 pts.append((float(row['x']), float(row['y'])))
         n_pts = len(pts)
