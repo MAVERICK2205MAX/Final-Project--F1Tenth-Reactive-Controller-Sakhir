@@ -82,6 +82,6 @@ if [[ "${RATE_FLAG}" == "--half" ]]; then
   echo "Replaying ${BAG_DIR} at 0.5x speed (RViz2 + 4 Cars + Telemetry HUD)..."
   ros2 bag play "${BAG_DIR}" --rate 0.5
 else
-  echo "Replaying ${BAG_DIR} at 1.0x speed (RViz2 + 4 Cars + Telemetry HUD)..."
-  ros2 bag play "${BAG_DIR}"
+  echo "Replaying ${BAG_DIR} at 1.5x speed (RViz2 + 4 Cars + Telemetry HUD)..."
+  ros2 bag play "${BAG_DIR}" --rate 1.5
 fi
