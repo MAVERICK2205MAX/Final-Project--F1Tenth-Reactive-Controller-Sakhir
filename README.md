@@ -7,10 +7,11 @@
 ---
 
 ## Student & Project Information
-- **Student Name:** ISLAM KAZI MD MAJHARUL
-- **Student ID:** `20251588`
-- **Assigned Competition Track:** **Sakhir** (`Sakhir_map.png` / `Sakhir_map.yaml`, `441.2 m` lap length, `~2.26 m` width)
-- **ROS 2 Distribution:** ROS 2 Humble Hawksbill (Ubuntu 22.04 LTS, WSL 2)
+- **Course:** Autonomous Vehicles (II PAO 2026)
+- **Student:** Islam Qaj Mazarul (`ISLAM KAZI MD MAJHARUL` | Student ID: `20251588` | GitHub: [`MAVERICK2205MAX`](https://github.com/MAVERICK2205MAX))
+- **Group:** Group 2
+- **Assigned Circuit:** **Sakhir International Circuit** (`Sakhir_map.png` / `Sakhir_obs_map.png`, `441.2 m` lap length, `~2.26 m` width)
+- **ROS 2 Distribution:** ROS 2 Humble Hawksbill (Ubuntu 22.04 LTS)
 - **Simulator Base:** [`widegonz/F1Tenth-Repository`](https://github.com/widegonz/F1Tenth-Repository) + [`f1tenth/f1tenth_gym`](https://github.com/f1tenth/f1tenth_gym)
 - **Package Name:** `f1tenth_sakhir_ftg`
 
@@ -171,7 +172,11 @@ This spawns `opp_3` (`+15 m`), `opp_2` (`+10 m`), `opp_1` (`+5 m`), and `ego_rac
 
 ---
 
-## 6. Recording, Inspecting, and Replaying ROS 2 Bags
+## 6. 📦 ROS 2 Bag Benchmark Datasets — Final Project (F1Tenth)
+
+**Course:** Autonomous Vehicles (II PAO 2026)  
+**Student:** Islam Qaj Mazarul (`ISLAM KAZI MAJHARUL` | GitHub: [`MAVERICK2205MAX`](https://github.com/MAVERICK2205MAX))  
+**Group:** Group 2 | **Assigned Circuit:** Sakhir International Circuit
 
 All ROS 2 bag recordings are saved inside `/home/admin1/f1tenth_final/rosbags/` (git-ignored via `.gitignore`).
 
