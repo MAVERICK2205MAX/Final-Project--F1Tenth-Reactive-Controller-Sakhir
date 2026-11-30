@@ -57,7 +57,7 @@ ros2 run f1tenth_sakhir_ftg lap_timer_hud --ros-args \
   -p "num_agent:=4" \
   -p "agent_namespaces:=['ego_racecar','opp1','opp2','opp3']" \
   -p "centerline_csv:=${CSV_PATH}" \
-  -p "challenge_title:=Bag Replay: ${RUN_NAME}" >/dev/null 2>&1 &
+  -p "challenge_title:=Bag Replay (${RUN_NAME})" &
 PIDS+=($!)
 
 rviz2 -d "${RVIZ_CFG}" >/dev/null 2>&1 &
