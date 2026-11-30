@@ -51,10 +51,10 @@ ftg_controller_ego:
     steer_lpf_speed_slope: 0.0
     side_guard_dist: 0.46
     side_guard_gain: 0.85
-    max_speed: 11.5
-    mid_speed: 6.8
-    min_speed: 3.2
-    obstacle_min_speed: 2.6
+    max_speed: 10.2
+    mid_speed: 6.4
+    min_speed: 3.1
+    obstacle_min_speed: 2.5
     straight_angle_thresh: 8.5
     medium_angle_thresh: 15.5
     clear_dist: 6.0
