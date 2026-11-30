@@ -1,5 +1,5 @@
 # 🎙️ F1Tenth Final Project: Individual Oral Defense Preparation Guide
-### Student: Islam Qaj Mazarul | Group 2 | Track: Sakhir
+### Student: ISLAM KAZI MD MAJHARUL | Group 2 | Track: Sakhir
 ### Instructors: Prof. Nabih Pico, Ph.D. & TA Winter Delgado (@widegonz)
 
 ---

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Final Project — Challenge 2: Dynamic Obstacle Challenge (Robot Overtaking) Launch File
-Track: Sakhir (Group 2) | Student: Islam Qaj Mazarul (MAVERICK2205MAX)
+Track: Sakhir (Group 2) | Student: ISLAM KAZI MD MAJHARUL (MAVERICK2205MAX)
 
 Launches:
 1. Official F1Tenth Gym Bridge with 4-robot starting grid (5m spacing)

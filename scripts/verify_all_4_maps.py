@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Final Project — Multi-Map Generalization & Collision-Free Verification
-Student: Islam Qaj Mazarul (MAVERICK2205MAX) | Course: Autonomous Vehicles (II PAO 2026)
+Student: ISLAM KAZI MD MAJHARUL (MAVERICK2205MAX) | Course: Autonomous Vehicles (II PAO 2026)
 Group: Group 2 | Assigned Track: Sakhir International Circuit
 
 This benchmark tests and verifies the autonomous reactive controller across ALL 4 TRACKS:
@@ -150,7 +150,7 @@ def run_dynamic_multi_agent_benchmark(track_name, map_path, start_theta, steps=2
 def main():
     print("=" * 80)
     print("  FINAL PROJECT — MULTI-MAP GENERALIZATION VERIFICATION (ALL 4 MAPS)")
-    print("  Student: Islam Qaj Mazarul  |  Group: Group 2  |  Assigned Track: Sakhir")
+    print("  Student: ISLAM KAZI MD MAJHARUL  |  Group: Group 2  |  Assigned Track: Sakhir")
     print("  Verification Suite: Sakhir, Catalunya, Sepang, Zandvoort")
     print("=" * 80)
 

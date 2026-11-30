@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Final Project — Challenge 1: Static Obstacle Challenge Verification
-Circuit: Sakhir (Group 2) | Student: Islam Qaj Mazarul (MAVERICK2205MAX)
+Circuit: Sakhir (Group 2) | Student: ISLAM KAZI MD MAJHARUL (MAVERICK2205MAX)
 
 Autonomous 10-Lap Verification with 5 Static Obstacles:
 - Verifies 10 consecutive clean laps on Sakhir_obs_map
@@ -175,7 +175,7 @@ def main():
 
     print("=" * 75)
     print("  FINAL PROJECT — CHALLENGE 1: STATIC OBSTACLES (10 LAPS VERIFICATION)")
-    print("  Student: Islam Qaj Mazarul  |  Group: Group 2  |  Circuit: Sakhir")
+    print("  Student: ISLAM KAZI MD MAJHARUL  |  Group: Group 2  |  Circuit: Sakhir")
     print("  Obstacles: 5 Static Pylons Added per Class 8 Guidelines")
     print("=" * 75)
 

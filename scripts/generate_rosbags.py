@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Final Project — ROS 2 Bag Generator for Challenge 1 and Challenge 2
-Student: Islam Qaj Mazarul (MAVERICK2205MAX) | Course: Autonomous Vehicles (II PAO 2026)
+Student: ISLAM KAZI MD MAJHARUL (MAVERICK2205MAX) | Course: Autonomous Vehicles (II PAO 2026)
 Group: Group 2 | Assigned Track: Sakhir International Circuit
 
 Generates two authentic, fully compliant ROS 2 bags:

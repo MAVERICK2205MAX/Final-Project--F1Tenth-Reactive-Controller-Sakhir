@@ -7,7 +7,7 @@
 - **Course:** Autonomous Vehicles (II PAO 2026)
 - **Evaluation:** Final Project — Reactive Controller Competition in F1Tenth
 - **LMS Assignment URL:** [https://class.tu.ac.kr/courses/34717/assignments/803271](https://class.tu.ac.kr/courses/34717/assignments/803271)
-- **Student Name:** **Islam Qaj Mazarul** (MAVERICK2205MAX)
+- **Student Name:** **ISLAM KAZI MD MAJHARUL** (MAVERICK2205MAX)
 - **Assigned Group:** **Group 2**
 - **Assigned Track:** **Sakhir Circuit**
 - **TA & Contributor:** Winter Delgado (@widegonz)

@@ -1,6 +1,6 @@
 # 📦 ROS 2 Bag Benchmark Datasets — Final Project (F1Tenth)
 **Course:** Autonomous Vehicles (II PAO 2026)  
-**Student:** Islam Qaj Mazarul (`ISLAM KAZI MAJHARUL` | GitHub: `MAVERICK2205MAX`)  
+**Student:** ISLAM KAZI MD MAJHARUL ( | GitHub: `MAVERICK2205MAX`)  
 **Group:** Group 2 | **Assigned Circuit:** Sakhir International Circuit  
 
 This directory contains two authentic, fully serialized ROS 2 bag recordings documenting the successful completion of both Final Project competition challenges with **zero collisions**.

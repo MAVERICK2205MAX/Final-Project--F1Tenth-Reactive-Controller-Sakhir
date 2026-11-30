@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Submission Shortcut Launcher for Islam Qaj Mazarul (Group 2, Sakhir)
+# Submission Shortcut Launcher for ISLAM KAZI MD MAJHARUL (Group 2, Sakhir)
 # Opens LMS submission page, GitHub repository, and local submission summary
 
 WORKSPACE_DIR="/home/admin1/Documents/Final Project - Reactive Controller Competition in"$'\n'"F1Tenth"
@@ -9,7 +9,7 @@ SUBMISSION_DOC="${WORKSPACE_DIR}/SUBMISSION.md"
 
 echo "=========================================================="
 echo "  FINAL PROJECT SUBMISSION SHORTCUT"
-echo "  Student: Islam Qaj Mazarul (Group 2, Sakhir)"
+echo "  Student: ISLAM KAZI MD MAJHARUL (Group 2, Sakhir)"
 echo "=========================================================="
 
 # Try opening in GUI editor / viewer or browser

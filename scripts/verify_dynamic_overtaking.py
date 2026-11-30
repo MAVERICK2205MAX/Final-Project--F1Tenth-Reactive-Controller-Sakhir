@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Final Project — Challenge 2: Dynamic Obstacle Challenge (Robot Overtaking)
-Circuit: Sakhir (Group 2) | Student: Islam Qaj Mazarul (MAVERICK2205MAX)
+Circuit: Sakhir (Group 2) | Student: ISLAM KAZI MD MAJHARUL (MAVERICK2205MAX)
 
 Autonomous Multi-Robot Overtaking Verification:
 - 4 Robots configured on Sakhir track
@@ -180,7 +180,7 @@ def main():
 
     print("=" * 75)
     print("  FINAL PROJECT — CHALLENGE 2: DYNAMIC OBSTACLE & ROBOT OVERTAKING")
-    print("  Student: Islam Qaj Mazarul  |  Group: Group 2  |  Circuit: Sakhir")
+    print("  Student: ISLAM KAZI MD MAJHARUL  |  Group: Group 2  |  Circuit: Sakhir")
     print("  Robots: 4 Autonomous Vehicles | Consecutively Placed with 5m Spacing")
     print("=" * 75)
 

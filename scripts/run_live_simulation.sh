@@ -11,13 +11,13 @@ CHALLENGE="${1:-1}"
 if [ "${CHALLENGE}" == "2" ] || [ "${CHALLENGE}" == "dynamic" ]; then
     echo "=========================================================="
     echo "  F1Tenth Live Autonomous Race: Challenge 2 (Dynamic Overtake)"
-    echo "  Student: Islam Qaj Mazarul | Group 2 | Track: Sakhir"
+    echo "  Student: ISLAM KAZI MD MAJHARUL | Group 2 | Track: Sakhir"
     echo "=========================================================="
     ros2 launch controllers competition_sakhir_dynamic.launch.py
 else
     echo "=========================================================="
     echo "  F1Tenth Live Autonomous Race: Challenge 1 (10 Laps Static)"
-    echo "  Student: Islam Qaj Mazarul | Group 2 | Track: Sakhir"
+    echo "  Student: ISLAM KAZI MD MAJHARUL | Group 2 | Track: Sakhir"
     echo "=========================================================="
     ros2 launch controllers competition_sakhir_static.launch.py
 fi
