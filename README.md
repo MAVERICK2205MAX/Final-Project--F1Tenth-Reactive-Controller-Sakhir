@@ -74,17 +74,17 @@ All 4 vehicles run the same `ftg_controller` node: `opp_1..opp_3` cruise at a br
 Verified across 10 full consecutive laps (`441.2 m` per lap) at `50 Hz` control / `100 Hz` RK4 physics in `f110_gym:f110-v0`:
 
 ### Challenge 1 — 5 Static Obstacles (Sakhir)
-| Lap | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | **Fastest** | **Collisions** |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Time (s)** | `88.85` | `85.27` | `86.39` | `87.40` | `87.35` | `87.39` | `87.65` | `88.17` | **`84.86`** | `88.53` | **`84.86 s`** | **`0`** |
+| Lap | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | **Fastest** | **Avg Velocity** | **Collisions** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Time (s)** | `88.85` | `85.27` | `86.39` | `87.40` | `87.35` | `87.39` | `87.65` | `88.17` | **`84.86`** | `88.53` | **`84.86 s`** | **`5.06 m/s`** | **`0`** |
 
 ### Challenge 2 — 4-Robot Dynamic Overtaking (All 4 Vehicles Complete 10 Laps)
-| Vehicle | Role | Laps Completed | Fastest Lap | 10-Lap Total Time | Collisions |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `ego_racecar` | Overtaking Ego (`v_max = 8.6 m/s`) | `10 / 10` | **`85.62 s`** | `883.4 s` | **`0`** |
-| `opp_1` | Lead Robot 1 (`+5 m`, `v_max = 4.6 m/s`) | `10 / 10` | `106.09 s` | `1073.4 s` | **`0`** |
-| `opp_2` | Lead Robot 2 (`+10 m`, `v_max = 4.6 m/s`) | `10 / 10` | `106.24 s` | `1070.4 s` | **`0`** |
-| `opp_3` | Lead Robot 3 (`+15 m`, `v_max = 4.6 m/s`) | `10 / 10` | `105.01 s` | `1067.8 s` | **`0`** |
+| Vehicle | Role | Laps Completed | Fastest Lap | 10-Lap Total Time | Avg Velocity | Collisions |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `ego_racecar` | Overtaking Ego (`v_max = 8.6 m/s`) | `10 / 10` | **`85.62 s`** | `883.4 s` | **`4.99 m/s`** | **`0`** |
+| `opp_1` | Lead Robot 1 (`+5 m`, `v_max = 4.6 m/s`) | `10 / 10` | `106.09 s` | `1073.4 s` | `4.11 m/s` | **`0`** |
+| `opp_2` | Lead Robot 2 (`+10 m`, `v_max = 4.6 m/s`) | `10 / 10` | `106.24 s` | `1070.4 s` | `4.12 m/s` | **`0`** |
+| `opp_3` | Lead Robot 3 (`+15 m`, `v_max = 4.6 m/s`) | `10 / 10` | `105.01 s` | `1067.8 s` | `4.13 m/s` | **`0`** |
 
 ---
 
