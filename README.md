@@ -173,6 +173,12 @@ This spawns `opp_3` (`+15 m`), `opp_2` (`+10 m`), `opp_1` (`+5 m`), and `ego_rac
 
 ---
 
+## Vehicle Controller Architecture (4-Car Multi-Agent Setup)
+- **Shared Vehicle Controller (1 Codebase, 4 Running Instances):** All 4 cars run the same reactive Follow-the-Gap + Disparity Extender controller (`ftg_core.py` + `ftg_controller_node.py`), launched as **4 independent ROS 2 nodes** (`ftg_controller_ego`, `ftg_controller_opp1`, `ftg_controller_opp2`, `ftg_controller_opp3`) with per-car parameters from `ftg_params.yaml` and `challenge2_dynamic.yaml`.
+- **Supporting ROS 2 Nodes:** `multi_agent_gym_bridge.py` (4-agent `f1tenth_gym` physics & LiDAR/odom bridge), `lap_timer_hud_node.py` (lap timer, overtake/collision tracker & HUD), `sakhir_visualizer_node.py` (track & obstacle markers), and `competition_manager.py`.
+
+---
+
 ## 6. 📦 ROS 2 Bag Benchmark Datasets — Final Project (F1Tenth)
 
 **Course:** Autonomous Vehicles (II PAO 2026)  
