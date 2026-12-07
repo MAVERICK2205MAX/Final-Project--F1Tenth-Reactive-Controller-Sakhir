@@ -174,8 +174,13 @@ This spawns `opp_3` (`+15 m`), `opp_2` (`+10 m`), `opp_1` (`+5 m`), and `ego_rac
 ---
 
 ## Vehicle Controller Architecture (4-Car Multi-Agent Setup)
-- **Shared Vehicle Controller (1 Codebase, 4 Running Instances):** All 4 cars run the same reactive Follow-the-Gap + Disparity Extender controller (`ftg_core.py` + `ftg_controller_node.py`), launched as **4 independent ROS 2 nodes** (`ftg_controller_ego`, `ftg_controller_opp1`, `ftg_controller_opp2`, `ftg_controller_opp3`) with per-car parameters from `ftg_params.yaml` and `challenge2_dynamic.yaml`.
-- **Supporting ROS 2 Nodes:** `multi_agent_gym_bridge.py` (4-agent `f1tenth_gym` physics & LiDAR/odom bridge), `lap_timer_hud_node.py` (lap timer, overtake/collision tracker & HUD), `sakhir_visualizer_node.py` (track & obstacle markers), and `competition_manager.py`.
+- **Total Python Modules (`src/f1tenth_sakhir_ftg/f1tenth_sakhir_ftg/`):** **6 Python files** total:
+  1. `ftg_core.py` — Core Follow-the-Gap + Disparity Extender + adaptive velocity algorithm (`FollowTheGapCore`).
+  2. `ftg_controller_node.py` — ROS 2 controller node (`ftg_controller`), launched **4 times** in parallel (`ftg_controller_ego`, `ftg_controller_opp1`, `ftg_controller_opp2`, `ftg_controller_opp3`) with per-car parameters from `ftg_params.yaml` and `challenge2_dynamic.yaml`.
+  3. `multi_agent_gym_bridge.py` — 4-agent `f1tenth_gym` physics & LiDAR/odometry bridge (`multi_agent_gym_bridge`).
+  4. `lap_timer_hud_node.py` — Lap timer, overtake/collision tracker, and Telemetry HUD (`lap_timer_hud`).
+  5. `sakhir_visualizer_node.py` — Track, centerline, obstacle, and start/finish RViz2 marker publisher (`sakhir_visualizer`).
+  6. `competition_manager.py` — Competition phase manager (`competition_manager`).
 
 ---
 
