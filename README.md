@@ -4,6 +4,10 @@
 > [![Watch on YouTube — F1TENTH Sakhir 4-Robot Overtaking & 10-Lap Demo](https://img.youtube.com/vi/lHycmqwFtIg/hqdefault.jpg)](https://youtu.be/lHycmqwFtIg)  
 > **[Watch on YouTube — F1TENTH Sakhir 4-Robot Overtaking & 10-Lap Demo](https://youtu.be/lHycmqwFtIg)**  
 > *Includes: Sakhir track, 5 static obstacles, 4-robot 5.00m overtaking formation, lap counter (`1/10 -> 10/10`), lap-by-lap timer, `0` collisions, and ROS 2 bag recording/info/replay.*
+>
+> **CLOSE-UP VIDEO (4-ROBOT OVERTAKING & 5 STATIC OBSTACLES):**  
+> [![Watch on YouTube — F1TENTH Sakhir Close-Up](https://img.youtube.com/vi/mUpGF6Lz7hA/hqdefault.jpg)](https://youtu.be/mUpGF6Lz7hA)  
+> **[Watch on YouTube — F1TENTH Sakhir Close-Up (4-Robot Overtaking & 5 Static Obstacles)](https://youtu.be/mUpGF6Lz7hA)**
 
 ---
 
