@@ -183,6 +183,11 @@ This spawns `opp_3` (`+15 m`), `opp_2` (`+10 m`), `opp_1` (`+5 m`), and `ego_rac
   4. `lap_timer_hud_node.py` — Lap timer, overtake/collision tracker, and Telemetry HUD (`lap_timer_hud`).
   5. `sakhir_visualizer_node.py` — Track, centerline, obstacle, and start/finish RViz2 marker publisher (`sakhir_visualizer`).
   6. `competition_manager.py` — Competition phase manager (`competition_manager`).
+- **Controller & Config File Locations (Main Car + Other 3 Cars):**
+  - **Shared Control Algorithm:** `src/f1tenth_sakhir_ftg/f1tenth_sakhir_ftg/ftg_core.py` and `src/f1tenth_sakhir_ftg/f1tenth_sakhir_ftg/ftg_controller_node.py`
+  - **Main Car (`EGO`) Parameters:** `src/f1tenth_sakhir_ftg/config/ftg_params.yaml` (`ftg_controller_ego`)
+  - **Other 3 Cars (`opp1`, `opp2`, `opp3`) + 4-Car Grid:** `src/f1tenth_sakhir_ftg/config/challenge2_dynamic.yaml` (`ftg_controller_opp1`, `ftg_controller_opp2`, `ftg_controller_opp3`)
+  - **Master Launch File:** `src/f1tenth_sakhir_ftg/launch/full_competition.launch.py`
 
 ---
 
